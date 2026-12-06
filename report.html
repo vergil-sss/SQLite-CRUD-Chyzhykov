@@ -1,0 +1,91 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><title>Звіт. Лабораторна робота №6–7</title>
+<style>body{font:16px/1.6 'Segoe UI',Arial;max-width:900px;margin:45px auto;padding:0 25px;color:#17283a}h1{font-size:28px}h2{font-size:21px;margin-top:30px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f7;padding:18px;font:12px/1.5 Consolas,monospace}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd4dc;padding:8px;text-align:left}.pending{background:#fff3ce;padding:12px}@media print{body{margin:0;max-width:none}pre{font-size:10px}h2{break-after:avoid}tr{break-inside:avoid}}</style>
+<h1>Лабораторна робота №6–7</h1><p><b>Тема:</b> Створення вебзастосунку з CRUD-операціями та роботою з SQLite.</p>
+<p class="pending">Виконав(ла): Чижиков Максим<br>Група: КІ-31<br>GitHub: <a href="https://github.com/vergil-sss/SQLite-CRUD-Chyzhykov">https://github.com/vergil-sss/SQLite-CRUD-Chyzhykov</a></p>
+<h2>1. Мета роботи</h2><p>Опанувати інтеграцію SQLite з Python і Flask, реалізувати CRUD, відокремити логіку доступу до бази даних від вебмаршрутів, підготувати проєкт до керування версіями за допомогою Git і GitHub.</p>
+<h2>2. Предметна область і структура</h2><p>Застосунок «Бібліотека книг» зберігає назву, автора, рік видання, жанр та статус доступності. Таблиця books містить шість стовпців, включно з автоматичним первинним ключем id. Файл data.db створюється під час запуску. У методичці наведені дві назви файлу БД; у проєкті послідовно використано data.db відповідно до очікуваної структури.</p>
+<pre>SQLite-CRUD-Library/
+  app.py
+  database_connector.py
+  requirements.txt
+  .gitignore
+  templates/ (base.html, index.html, form.html, error.html)
+  static/style.css
+  test_app.py
+  README.txt
+  report.html
+  data.db (створюється автоматично, виключений із Git)</pre>
+<h2>3. SQL-скрипт створення таблиці</h2><pre>CREATE TABLE IF NOT EXISTS books (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL CHECK(length(trim(title)) &gt; 0),
+    author TEXT NOT NULL CHECK(length(trim(author)) &gt; 0),
+    year INTEGER NOT NULL CHECK(year BETWEEN 1 AND 9999),
+    genre TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT &#x27;available&#x27;
+        CHECK(status IN (&#x27;available&#x27;, &#x27;borrowed&#x27;))
+);</pre>
+<h2>4. Реалізація вебінтерфейсу</h2><table><tr><th>Операція</th><th>Маршрут</th><th>Дія</th></tr>
+<tr><td>Read</td><td>GET /</td><td>Виведення HTML-таблиці книг</td></tr>
+<tr><td>Create</td><td>GET, POST /add</td><td>Форма й додавання запису</td></tr>
+<tr><td>Update</td><td>GET, POST /edit/&lt;id&gt;</td><td>Завантаження книги за ID та збереження змін</td></tr>
+<tr><td>Delete</td><td>POST /delete/&lt;id&gt;</td><td>Видалення та перенаправлення на головну</td></tr></table>
+<p>SQL-запити передають значення через плейсхолдери ?. Зміни зберігаються транзакціями; з’єднання закриваються після операцій. Сервер перевіряє обов’язкові поля, рік і статус. Шаблони Jinja екранують введений текст. Видалення виконується POST-запитом із підтвердженням та CSRF-токеном. Для відсутніх записів повертається HTTP 404.</p>
+<h2>5. Повний код database_connector.py</h2><pre>&quot;&quot;&quot;Модуль доступу до SQLite: підключення, ініціалізація та CRUD.&quot;&quot;&quot;
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+DB_PATH = Path(__file__).resolve().with_name(&quot;data.db&quot;)
+SCHEMA = &quot;&quot;&quot;
+CREATE TABLE IF NOT EXISTS books (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL CHECK(length(trim(title)) &gt; 0),
+    author TEXT NOT NULL CHECK(length(trim(author)) &gt; 0),
+    year INTEGER NOT NULL CHECK(year BETWEEN 1 AND 9999),
+    genre TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT &#x27;available&#x27;
+        CHECK(status IN (&#x27;available&#x27;, &#x27;borrowed&#x27;))
+);
+&quot;&quot;&quot;
+
+def create_connection():
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+def create_db_table():
+    with closing(create_connection()) as connection, connection:
+        connection.execute(SCHEMA)
+
+def insert_item(data):
+    with closing(create_connection()) as connection, connection:
+        cursor = connection.execute(
+            &quot;INSERT INTO books (title, author, year, genre, status) VALUES (?, ?, ?, ?, ?)&quot;,
+            (data[&#x27;title&#x27;], data[&#x27;author&#x27;], data[&#x27;year&#x27;], data[&#x27;genre&#x27;], data[&#x27;status&#x27;]))
+        return cursor.lastrowid
+
+def get_all_items():
+    with closing(create_connection()) as connection:
+        return connection.execute(&quot;SELECT * FROM books ORDER BY id DESC&quot;).fetchall()
+
+def get_item_by_id(item_id):
+    with closing(create_connection()) as connection:
+        return connection.execute(&quot;SELECT * FROM books WHERE id = ?&quot;, (item_id,)).fetchone()
+
+def update_item(item_id, new_data):
+    with closing(create_connection()) as connection, connection:
+        cursor = connection.execute(
+            &quot;UPDATE books SET title = ?, author = ?, year = ?, genre = ?, status = ? WHERE id = ?&quot;,
+            (new_data[&#x27;title&#x27;], new_data[&#x27;author&#x27;], new_data[&#x27;year&#x27;],
+             new_data[&#x27;genre&#x27;], new_data[&#x27;status&#x27;], item_id))
+        return cursor.rowcount
+
+def delete_item(item_id):
+    with closing(create_connection()) as connection, connection:
+        cursor = connection.execute(&quot;DELETE FROM books WHERE id = ?&quot;, (item_id,))
+        return cursor.rowcount
+</pre>
+<h2>6. Запуск та перевірка</h2><p>Створення середовища, встановлення Flask і запуск описані в README.txt. Після запуску python app.py застосунок доступний за адресою http://127.0.0.1:5000/.</p>
+<p>Автоматичні тести перевіряють повний цикл створення, читання, зміни та видалення; збереження змін через окреме з’єднання; некоректні дані; відсутні записи; заборону видалення через GET; CSRF; параметризовані запити та екранування HTML. Фактичний результат запуску наведений у test-results.txt.</p>
+<h2>7. Git і GitHub</h2><p>Файл .gitignore виключає віртуальне середовище, кеш Python та локальну БД. Команди ініціалізації, коміту та push наведені в README.txt. Проєкт опубліковано у публічному репозиторії <a href="https://github.com/vergil-sss/SQLite-CRUD-Chyzhykov">https://github.com/vergil-sss/SQLite-CRUD-Chyzhykov</a>.</p>
+<h2>8. Висновок</h2><p>Реалізовано вебзастосунок бібліотеки на Flask із SQLite та повним набором CRUD-операцій. Логіку доступу до даних винесено в окремий модуль. Дані відображаються в таблиці, додаються й редагуються через форми та видаляються за ідентифікатором. Підготовлено тести та інструкції для запуску й публікації проєкту.</p></html>

@@ -1,0 +1,8 @@
+test_full_crud_and_persistence (test_app.CRUDTest.test_full_crud_and_persistence) ... ok
+test_parameterized_sql_and_html_escaping (test_app.CRUDTest.test_parameterized_sql_and_html_escaping) ... ok
+test_validation_and_missing_records (test_app.CRUDTest.test_validation_and_missing_records) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.286s
+
+OK

@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Бібліотека книг</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body><main><header><span>ЛАБОРАТОРНА РОБОТА №6–7 · FLASK + SQLITE</span><h1>Бібліотека книг</h1>
+<p>Облік книг, авторів і доступності у вашій бібліотеці.</p></header>
+{% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+{% block content %}{% endblock %}<footer>Python · SQLite · Create / Read / Update / Delete</footer></main></body></html>

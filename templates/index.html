@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block content %}
+<div class="toolbar"><h2>Каталог <small>({{ books|length }})</small></h2><a class="button" href="{{ url_for('add') }}">+ Додати книгу</a></div>
+{% if books %}<div class="scroll"><table><thead><tr><th>ID</th><th>Назва</th><th>Автор</th><th>Рік</th><th>Жанр</th><th>Статус</th><th>Дії</th></tr></thead><tbody>
+{% for book in books %}<tr><td>{{ book.id }}</td><td><strong>{{ book.title }}</strong></td><td>{{ book.author }}</td><td>{{ book.year }}</td><td>{{ book.genre }}</td>
+<td><span class="badge {{ book.status }}">{{ 'Доступна' if book.status == 'available' else 'Видана' }}</span></td>
+<td class="actions"><a href="{{ url_for('edit', item_id=book.id) }}">Редагувати</a>
+<form method="post" action="{{ url_for('delete', item_id=book.id) }}" onsubmit="return confirm('Видалити цю книгу?')"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="danger" type="submit">Видалити</button></form></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<section class="empty"><h2>Каталог поки порожній</h2><p>Додайте першу книгу за допомогою кнопки вгорі.</p></section>{% endif %}{% endblock %}
